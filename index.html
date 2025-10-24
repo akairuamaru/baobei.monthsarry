@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cute Passcode Entry (Redirect Reward)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for the cute bell sound effects --><script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&family=Comfortaa:wght=600&display=swap" rel="stylesheet">
+    <style>
+        /* Custom Keyframes for the Floating Hearts */
+        @keyframes float-heart {
+            0% {
+                transform: translateY(0vh) rotate(0deg);
+                opacity: 0.5;
+            }
+            25% {
+                transform: translateY(-5vh) translateX(5vw) rotate(5deg);
+            }
+            50% {
+                transform: translateY(-15vh) translateX(-5vw) rotate(-5deg);
+                opacity: 0.8;
+            }
+            75% {
+                transform: translateY(-20vh) translateX(5vw) rotate(3deg);
+            }
+            100% {
+                transform: translateY(-30vh) rotate(0deg);
+                opacity: 0.5;
+            }
+        }
+
+        /* Custom styles for the "screen" display */
+        .passcode-display {
+            font-family: 'Comfortaa', cursive; /* Cuter, rounded font for display */
+            letter-spacing: 0.6rem; /* Wide spacing for digits */
+            min-height: 4.5rem; /* A bit taller */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.8rem; /* Default digit size */
+            transition: all 0.1s ease-in-out;
+            border-radius: 1.5rem; /* More rounded corners */
+            padding: 0.5rem 1rem;
+        }
+
+        /* Keypad button styles for cuter, bubbly look */
+        .keypad-button {
+            border-radius: 9999px; /* Make them perfectly circular/bubbly */
+            padding: 1.5rem; /* More padding for a bigger bubble */
+            font-family: 'Quicksand', sans-serif; /* Cuter font for buttons */
+            font-weight: 700; /* Bolder */
+            font-size: 1.75rem; /* Slightly larger text */
+            transition: all 0.2s ease-in-out;
+            /* Subtle inner shadow for bubbly effect */
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.1), 0 4px 10px rgba(0, 0, 0, 0.15); /* Soft outer and inner shadow */
+            border: 2px solid; /* Add a subtle border for definition */
+            display: flex; /* Ensure content is centered */
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Active button state */
+        .keypad-button:active {
+            transform: scale(0.92); /* Deeper press effect */
+            opacity: 0.9;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.2), 0 2px 5px rgba(0, 0, 0, 0.1); /* Flatter shadow on press */
+        }
+        
+        /* Disabled button styles */
+        .keypad-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            box-shadow: none; /* Flatter disabled look */
+        }
+
+        /* General styles for the container and body */
+        body {
+            font-family: 'Quicksand', sans-serif; /* Default body font */
+            /* Main background is now a clear, cute purple gradient */
+            background: linear-gradient(135deg, #f0e6fa 0%, #e6a7f0 100%); /* Light lavender to a soft fuchsia-purple */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 1.5rem;
+            position: relative; 
+            overflow: hidden; /* Hide hearts that float outside the viewport */
+        }
+
+        /* Heart Zone container to overlay the background */
+        #heart-zone {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10; /* Behind the keypad panel */
+            pointer-events: none; /* Allows clicks to pass through by default */
+        }
+        
+        #heart-zone.active {
+            pointer-events: auto; /* Enable interaction when locked */
+        }
+
+        /* Individual heart styling */
+        .floating-heart {
+            pointer-events: auto; /* Enable interaction on the heart itself */
+            animation: float-heart linear infinite alternate;
+            /* Heart size defined dynamically in JS */
+        }
+
+        #passcode-app {
+            background-color: #ffffff; /* White background for the panel */
+            border-radius: 2.5rem; /* Very rounded panel */
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15); /* Soft, prominent shadow */
+            padding: 2.5rem;
+            max-width: 24rem; /* Slightly wider */
+            /* Border remains a soft violet for panel definition */
+            border: 2px solid #a78bfa; 
+            z-index: 20; /* Ensure the keypad panel is on top of bubbles */
+        }
+
+        #message {
+            font-family: 'Quicksand', sans-serif;
+            font-weight: 700;
+        }
+        
+        /* Specific style for the Kiss Developer button */
+        #kiss-developer-button {
+            border-radius: 1.5rem; /* Keep it rounded but distinguish from circular keys */
+            padding: 0.75rem 1rem;
+            font-size: 1.1rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); /* Lighter shadow */
+            border-width: 0; /* Remove border for a cleaner look */
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <!-- HEART INTERACTION ZONE (Visible only during Lockout) -->
+    <div id="heart-zone" class="hidden"></div>
+    
+    <!-- Passcode App Container --><div id="passcode-app" class="w-full max-w-sm bg-white shadow-2xl rounded-2xl p-6 md:p-8 border border-gray-700">
+        
+        <h1 class="text-4xl font-extrabold text-violet-800 text-center mb-6">Enter Passcode</h1>
+
+        <!-- Passcode Display Area --><div id="display" class="passcode-display bg-violet-50 text-violet-700 font-bold mb-8 shadow-inner border border-violet-200 select-none">
+            
+        </div>
+
+        <!-- Message/Feedback Area --><div id="message" class="h-8 text-center text-md font-semibold mb-6 transition-all duration-300">
+            <span class="text-gray-500">Tap in your secret code!</span>
+        </div>
+
+        <!-- Keypad Grid --><div id="keypad-container" class="grid grid-cols-3 gap-5">
+            <!-- Numbers 1-9 - Now bright pink text on a light pink background --><button class="keypad-button text-fuchsia-700 bg-fuchsia-100 hover:bg-fuchsia-200 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-white border-fuchsia-300" data-key="1">1</button>
+            <button class="keypad-button text-fuchsia-700 bg-fuchsia-100 hover:bg-fuchsia-200 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-white border-fuchsia-300" data-key="2">2</button>
+            <button class="keypad-button text-fuchsia-700 bg-fuchsia-100 hover:bg-fuchsia-200 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-white border-fuchsia-300" data-key="3">3</button>
+
+            <button class="keypad-button text-fuchsia-700 bg-fuchsia-100 hover:bg-fuchsia-200 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-white border-fuchsia-300" data-key="4">4</button>
+            <button class="keypad-button text-fuchsia-700 bg-fuchsia-100 hover:bg-fuchsia-200 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-white border-fuchsia-300" data-key="5">5</button>
+            <button class="keypad-button text-fuchsia-700 bg-fuchsia-100 hover:bg-fuchsia-200 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-white border-fuchsia-300" data-key="6">6</button>
+
+            <button class="keypad-button text-fuchsia-700 bg-fuchsia-100 hover:bg-fuchsia-200 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-white border-fuchsia-300" data-key="7">7</button>
+            <button class="keypad-button text-fuchsia-700 bg-fuchsia-100 hover:bg-fuchsia-200 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-white border-fuchsia-300" data-key="8">8</button>
+            <button class="keypad-button text-fuchsia-700 bg-fuchsia-100 hover:bg-fuchsia-200 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-white border-fuchsia-300" data-key="9">9</button>
+
+            <!-- Clear Button - Stays a fuchsia/pink for consistency --><button id="clear-button" class="keypad-button bg-fuchsia-200 text-fuchsia-700 hover:bg-fuchsia-300 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-white border-fuchsia-300 text-lg">CLEAR</button>
+            
+            <!-- Number 0 - Also bright pink --><button class="keypad-button text-fuchsia-700 bg-fuchsia-100 hover:bg-fuchsia-200 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-white border-fuchsia-300" data-key="0">0</button>
+            
+            <!-- Enter Button - Deeper Violet/White text (as it's an action, not a number) --><button id="enter-button" class="keypad-button bg-violet-600 text-white hover:bg-violet-700 focus:outline-none focus:ring-2 focus:ring-violet-800 focus:ring-offset-2 focus:ring-offset-white border-violet-700 text-lg">ENTER</button>
+        </div>
+
+        <!-- NEW: Kiss Developer Button -->
+        <div class="mt-6 text-center">
+            <button id="kiss-developer-button" 
+                    class="w-full keypad-button bg-pink-500 text-white hover:bg-pink-600 focus:ring-pink-400 border-pink-700 text-lg shadow-xl"
+                    disabled>
+                💋 Kiss Developer (Wait: 5s)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Global variables for the application state and DOM elements
+        const SECRET_CODE = "10252025"; // The secret 8-digit code
+        const CODE_LENGTH = SECRET_CODE.length;
+        const SUCCESS_REDIRECT_URL = "https://www.canva.com/design/DAG2tkPd664/y5xaCwUobi96kej64dxHLA/view?utm_content=DAG2tkPd664&utm_campaign=designshare&utm_medium=link2&utm_source=uniquelinks&utlId=head829a744"; 
+        const REDIRECT_DELAY_SECONDS = 5; 
+
+        // --- Attempt tracking and Lockout variables ---
+        const MAX_ATTEMPTS_BLOCK = 10; // Max failed tries before the 5-minute wait
+        const TIMED_LOCKOUT_SECONDS = 300; // 5 minute wait (60 * 5 = 300)
+        let currentAttempts = 0;
+        let isTimedLocked = false;
+        let countdownInterval = null;
+        let timeRemaining = 0; // Promoted to global scope
+        // --------------------------------------------------
+
+        // --- Kiss Button variables ---
+        const COOLDOWN_SECONDS = 5;
+        const TIME_REDUCTION_SECONDS = 10;
+        let isKissButtonOnCooldown = false;
+        // --------------------------------------------------
+
+        // --- Heart Activity variables ---
+        const HEART_COUNT = 15;
+        // --------------------------------------------------
+
+        let currentInput = "";
+
+        const displayEl = document.getElementById('display');
+        const messageEl = document.getElementById('message');
+        const keypadButtons = document.querySelectorAll('.keypad-button');
+        const clearButton = document.getElementById('clear-button');
+        const enterButton = document.getElementById('enter-button');
+        const kissButton = document.getElementById('kiss-developer-button');
+        const heartZone = document.getElementById('heart-zone');
+        
+        
+        // --- Tone.js Setup for Cute Bell Sound ---
+        let synth = null;
+        let isAudioContextStarted = false;
+
+        /**
+         * Initializes the audio context and the synth on the first user interaction.
+         */
+        function startAudioContext() {
+            if (!isAudioContextStarted) {
+                Tone.start().then(() => {
+                    isAudioContextStarted = true;
+                    console.log("AudioContext started.");
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: {
+                            type: "sine" 
+                        },
+                        envelope: {
+                            attack: 0.005, 
+                            decay: 0.1,   
+                            sustain: 0,   
+                            release: 0.1
+                        }
+                    }).toDestination();
+                }).catch(err => console.error("Failed to start AudioContext:", err));
+            }
+        }
+        
+        /**
+         * Triggers the synth to play a high-pitched bell sound for key presses.
+         */
+        function playBellSound() {
+            if (isAudioContextStarted && synth) {
+                synth.triggerAttackRelease("G5", "16n");
+            }
+        }
+
+        /**
+         * Triggers a low, dissonant chord for a dramatic error sound.
+         */
+        function playErrorSound() {
+            if (isAudioContextStarted && synth) {
+                synth.triggerAttackRelease(["C2", "C#2", "D2"], "8n");
+            }
+        }
+
+        /**
+         * Triggers a pleasant, high-pitched major chord for a success sound.
+         */
+        function playSuccessSound() {
+            if (isAudioContextStarted && synth) {
+                synth.triggerAttackRelease(["C5", "E5", "G5"], "4n");
+            }
+        }
+        
+        /**
+         * Triggers a quick, higher sound for "popping" a heart.
+         */
+        function playPopSound() {
+            if (isAudioContextStarted && synth) {
+                synth.triggerAttackRelease("A6", "32n");
+            }
+        }
+        // --- End Tone.js Setup ---
+
+        // --- Heart Interaction Logic ---
+
+        /**
+         * Creates a single draggable/poppable heart element with floating animation.
+         */
+        function createHeart() {
+            const heart = document.createElement('div');
+            // 'absolute' and 'cursor-grab' classes are important
+            heart.className = 'floating-heart absolute cursor-grab select-none transition-opacity duration-150';
+            
+            // Using SVG for a clean, scalable heart icon
+            heart.innerHTML = `
+                <svg class="text-pink-500 w-full h-full drop-shadow-lg" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+            `;
+            
+            // Randomize size, initial position, and animation properties
+            const size = Math.random() * 2 + 1.5; // 1.5rem to 3.5rem
+            const x = Math.random() * 95; // 0% to 95% width
+            const y = Math.random() * 95; // 0% to 95% height
+            
+            heart.style.left = `${x}vw`; // Use vw for position in the heart zone
+            heart.style.top = `${y}vh`; // Use vh for position in the heart zone
+            heart.style.width = `${size}rem`;
+            heart.style.height = `${size}rem`;
+
+            // Start animation delay and speed
+            heart.style.animationDelay = `-${Math.random() * 10}s`;
+            heart.style.animationDuration = `${10 + Math.random() * 10}s`;
+            
+            // Drag and Pop Logic
+            let isDragging = false;
+            let offset = { x: 0, y: 0 };
+            
+            const popHeart = (e) => {
+                // Check if the click/tap was purely a tap (not a drag)
+                // We use a small timeout to distinguish between a tap and a short drag
+                setTimeout(() => {
+                    if (!isDragging && isTimedLocked) {
+                        playPopSound(); 
+                        heart.style.opacity = 0;
+                        setTimeout(() => heart.remove(), 200);
+                    }
+                }, 50); 
+            };
+
+            const startDrag = (e) => {
+                if (!isTimedLocked) return;
+                
+                isDragging = false; // Assume it's a tap until movement occurs
+                heart.classList.remove('cursor-grab');
+                heart.classList.add('cursor-grabbing');
+                heart.style.transition = 'none'; // Disable animation/transition during drag
+                heart.style.animationPlayState = 'paused'; // Pause floating animation
+
+                // Determine client X/Y based on mouse or touch event
+                const clientX = e.clientX || e.touches[0].clientX;
+                const clientY = e.clientY || e.touches[0].clientY;
+
+                // Calculate offset relative to heart's current position (using body/viewport coordinates)
+                const rect = heart.getBoundingClientRect();
+                offset = { 
+                    x: clientX - rect.left, 
+                    y: clientY - rect.top 
+                };
+                
+                document.addEventListener('mousemove', drag);
+                document.addEventListener('mouseup', endDrag);
+                document.addEventListener('touchmove', drag, { passive: false }); // Needs passive: false for touchmove to prevent scrolling
+                document.addEventListener('touchend', endDragTouch);
+            };
+            
+            const drag = (e) => {
+                if (!isTimedLocked) return;
+                isDragging = true; // Movement started
+
+                const clientX = e.clientX || e.touches[0].clientX;
+                const clientY = e.clientY || e.touches[0].clientY;
+
+                // Stop the default touch behaviour (e.g. scrolling)
+                if (e.touches) e.preventDefault(); 
+
+                // Set heart's new position (fixed pixel position relative to viewport)
+                heart.style.left = `${clientX - offset.x}px`;
+                heart.style.top = `${clientY - offset.y}px`;
+            };
+
+            const endDrag = () => {
+                if (!isTimedLocked) return;
+
+                heart.classList.add('cursor-grab');
+                heart.classList.remove('cursor-grabbing');
+                heart.style.transition = 'opacity 0.15s ease-in-out';
+                heart.style.animationPlayState = 'running'; // Resume floating animation
+                
+                document.removeEventListener('mousemove', drag);
+                document.removeEventListener('mouseup', endDrag);
+            };
+
+            // Custom touch end handler to remove touch listeners
+            const endDragTouch = (e) => {
+                 endDrag();
+                 document.removeEventListener('touchmove', drag);
+                 document.removeEventListener('touchend', endDragTouch);
+            }
+            
+            // Desktop Listeners
+            heart.addEventListener('mousedown', startDrag);
+            heart.addEventListener('click', popHeart); // Pop on click
+
+            // Mobile/Touch Listeners
+            heart.addEventListener('touchstart', startDrag, { passive: true }); // passive: true for initial touch, changed in startDrag
+            
+            return heart;
+        }
+
+        /**
+         * Starts the heart floating activity (Lockout visuals).
+         */
+        function startHeartActivity() {
+            // Clear any existing hearts and enable the zone
+            heartZone.innerHTML = ''; 
+            heartZone.classList.remove('hidden');
+            heartZone.classList.add('active'); // Enable pointer events
+            
+            // Create new hearts
+            for (let i = 0; i < HEART_COUNT; i++) {
+                heartZone.appendChild(createHeart());
+            }
+        }
+
+        /**
+         * Stops the heart floating activity.
+         */
+        function stopHeartActivity() {
+            heartZone.classList.add('hidden');
+            heartZone.classList.remove('active'); // Disable pointer events
+            heartZone.innerHTML = ''; // Remove all heart elements
+        }
+
+        // --- End Heart Interaction Logic ---
+
+        /**
+         * Updates the visual display with entered digits and masked placeholders.
+         */
+        function updateDisplay() {
+            // If the game is locked, don't update the display from input
+            if (isTimedLocked) return;
+
+            const rawInput = currentInput;
+            const remainingSpaces = CODE_LENGTH - currentInput.length;
+            const blanks = Array(remainingSpaces).fill('•').join(''); 
+
+            displayEl.textContent = rawInput + blanks;
+        }
+
+        /**
+         * Handles the click event for a number button.
+         * @param {string} digit - The digit pressed (0-9).
+         */
+        function handleNumberInput(digit) {
+            startAudioContext(); 
+            
+            // Prevent input if the game is timed locked
+            if (isTimedLocked) return;
+
+            if (currentInput.length < CODE_LENGTH) {
+                currentInput += digit;
+                updateDisplay();
+                playBellSound(); 
+                
+                messageEl.innerHTML = '<span class="text-gray-500">Tap in your secret code!</span>'; 
+
+                if (currentInput.length === CODE_LENGTH) {
+                    messageEl.innerHTML = '<span class="text-violet-500">Code ready! Press ENTER.</span>'; 
+                }
+            } else {
+                flashDisplay('bg-fuchsia-100', 'bg-violet-50'); 
+            }
+        }
+
+        /**
+         * Clears the current input and display.
+         */
+        function clearInput() {
+            // Prevent clearing if the game is timed locked
+            if (isTimedLocked) return;
+
+            currentInput = "";
+            displayEl.style.letterSpacing = '0.6rem';
+            displayEl.style.fontSize = '2.8rem';
+            displayEl.classList.remove('text-emerald-600'); 
+            displayEl.classList.add('text-violet-700'); 
+            
+            updateDisplay();
+            messageEl.innerHTML = '<span class="text-gray-500">Tap in your secret code!</span>'; 
+            resetDisplayColor();
+        }
+        
+        /**
+         * Disables the keypad buttons.
+         */
+        function setKeypadDisabled(disabled) {
+            keypadButtons.forEach(button => {
+                button.disabled = disabled;
+            });
+            clearButton.disabled = disabled;
+            enterButton.disabled = disabled;
+        }
+
+        /**
+         * Resets the lockout state after the countdown is complete.
+         */
+        function resetLockout() {
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+            
+            isTimedLocked = false;
+            currentAttempts = 0; // Reset attempts for a new block of 10
+            isKissButtonOnCooldown = false; // Ensure kiss button cooldown is reset
+            
+            setKeypadDisabled(false);
+            stopHeartActivity(); // Stop heart activity
+            
+            // Disable and reset the kiss developer button
+            kissButton.disabled = true;
+            kissButton.innerHTML = '💋 Kiss Developer (Wait: 5s)';
+            
+            // Revert display to default appearance
+            clearInput();
+            displayEl.textContent = '••••••••';
+            displayEl.style.fontSize = '2.8rem';
+            
+            messageEl.innerHTML = '<span class="text-pink-600 font-bold text-lg">⏰ TIME UP! You have 10 new tries! 💖</span>';
+            resetDisplayColor();
+        }
+
+        /**
+         * Initiates the 5-minute lockout timer.
+         */
+        function startCountdown() {
+            setKeypadDisabled(true);
+            isTimedLocked = true;
+            timeRemaining = TIMED_LOCKOUT_SECONDS; // Initialize the global variable
+            startHeartActivity(); // Start heart activity
+
+            // Enable the kiss button initially
+            kissButton.disabled = false;
+            kissButton.innerHTML = `💋 Kiss Developer (Tap to cut ${TIME_REDUCTION_SECONDS}s)`;
+
+            // Set display content for lockout
+            displayEl.textContent = "LOCKED";
+            displayEl.style.letterSpacing = 'normal';
+            displayEl.style.fontSize = '2rem'; 
+            displayEl.classList.remove('bg-violet-50', 'text-violet-700');
+            displayEl.classList.add('bg-gray-200', 'text-gray-600');
+
+            
+            // Function to update the timer every second
+            const updateTimer = () => {
+                const minutes = Math.floor(timeRemaining / 60);
+                const seconds = timeRemaining % 60;
+                const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+                
+                // Only update the message if it's not currently showing the kiss feedback
+                if (!messageEl.innerHTML.includes("Thank you") && !messageEl.innerHTML.includes("Cooldown")) {
+                    messageEl.innerHTML = `<span class="text-red-600 font-extrabold text-lg">⚠️ LOCKED! Wait ${formattedTime} ⚠️</span>`;
+                }
+
+                if (timeRemaining <= 0) {
+                    resetLockout();
+                } else {
+                    timeRemaining--;
+                }
+            };
+
+            // Run immediately and then start the interval
+            updateTimer(); 
+            countdownInterval = setInterval(updateTimer, 1000);
+        }
+
+        /**
+         * Handles the "Kiss Developer" button click to reduce lockout time.
+         */
+        function handleKissDeveloper() {
+            startAudioContext(); 
+
+            // 1. Availability check
+            if (!isTimedLocked || isKissButtonOnCooldown) {
+                return;
+            }
+
+            // 2. Set cooldown state
+            isKissButtonOnCooldown = true;
+            kissButton.disabled = true;
+            playSuccessSound(); 
+
+            // 3. Reduce time
+            timeRemaining -= TIME_REDUCTION_SECONDS;
+            
+            // Ensure time remaining doesn't go below zero
+            if (timeRemaining < 0) {
+                timeRemaining = 0;
+            }
+            
+            // 4. Provide feedback
+            messageEl.innerHTML = `<span class="text-pink-600 font-bold text-lg">😘 Thank you! ${TIME_REDUCTION_SECONDS} seconds shaved off!</span>`;
+
+            // Check if the time has been reduced to zero, which should trigger an immediate lockout reset
+            if (timeRemaining <= 0) {
+                resetLockout();
+                return;
+            }
+
+            // 5. Start cooldown timer (5 seconds)
+            let cooldownTimer = COOLDOWN_SECONDS;
+            
+            const cooldownInterval = setInterval(() => {
+                if (cooldownTimer > 0) {
+                    kissButton.innerHTML = `😴 Cooldown: ${cooldownTimer}s`;
+                    cooldownTimer--;
+                } else {
+                    // Cooldown finished
+                    clearInterval(cooldownInterval);
+                    isKissButtonOnCooldown = false;
+                    
+                    // Only re-enable if we are still in the main lockout state
+                    if (isTimedLocked) {
+                        kissButton.disabled = false;
+                        kissButton.innerHTML = `💋 Kiss Developer (Tap to cut ${TIME_REDUCTION_SECONDS}s)`;
+                    }
+                    
+                    // Restore the main message display by triggering the update logic again
+                    const minutes = Math.floor(timeRemaining / 60);
+                    const seconds = timeRemaining % 60;
+                    const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+                    messageEl.innerHTML = `<span class="text-red-600 font-extrabold text-lg">⚠️ LOCKED! Wait ${formattedTime} ⚠️</span>`;
+                }
+            }, 1000);
+            
+            // Run immediately
+            kissButton.innerHTML = `😴 Cooldown: ${cooldownTimer}s`;
+            cooldownTimer--;
+        }
+
+        /**
+         * Checks the entered passcode against the SECRET_CODE.
+         */
+        function checkPasscode() {
+            // Ignore input if timed locked
+            if (isTimedLocked) return;
+
+            if (currentInput.length !== CODE_LENGTH) {
+                messageEl.innerHTML = '<span class="text-fuchsia-600">Oops! Need ' + CODE_LENGTH + ' digits.</span>'; 
+                flashDisplay('bg-fuchsia-100', 'bg-violet-50'); 
+                return;
+            }
+
+            if (currentInput === SECRET_CODE) {
+                // --- SUCCESS STATE ---
+                playSuccessSound(); 
+                
+                displayEl.textContent = '✔'; 
+                displayEl.style.letterSpacing = 'normal'; 
+                displayEl.style.fontSize = '4rem'; 
+                
+                displayEl.classList.add('text-emerald-600', 'border-emerald-300', 'bg-emerald-50'); 
+                displayEl.classList.remove('text-violet-700', 'text-fuchsia-700', 'border-fuchsia-300', 'bg-fuchsia-100'); 
+                
+                flashDisplay('bg-emerald-100', 'bg-violet-50'); 
+                
+                setKeypadDisabled(true); // Lock the keypad immediately
+                kissButton.disabled = true; // Also disable kiss button on success
+                stopHeartActivity(); // Stop heart activity on success
+
+                startRedirectCountdown(); 
+
+            } else {
+                // --- FAILURE STATE ---
+                playErrorSound(); 
+                currentAttempts++; // Increment the failure counter
+
+                if (currentAttempts >= MAX_ATTEMPTS_BLOCK) {
+                    // --- TIMED LOCKOUT TRIGGER ---
+                    startCountdown();
+                    
+                } else {
+                    // Standard Failure State (Show remaining attempts)
+                    const remainingTries = MAX_ATTEMPTS_BLOCK - currentAttempts;
+
+                    // Failure text and background changed to fuchsia tones
+                    messageEl.innerHTML = `<span class="text-fuchsia-700 font-bold">❌ Nope! ${remainingTries} tries left. ❌</span>`; 
+                    displayEl.textContent = '••••••••'; 
+                    displayEl.classList.add('text-fuchsia-700', 'border-fuchsia-300', 'bg-fuchsia-100'); 
+                    displayEl.classList.remove('text-violet-700', 'border-emerald-300', 'bg-emerald-50'); 
+                    flashDisplay('bg-fuchsia-100', 'bg-violet-50'); 
+                    setTimeout(clearInput, 1500); 
+                }
+            }
+        }
+        
+        /**
+         * Temporarily changes the display background to provide visual feedback.
+         */
+        function flashDisplay(flashClass, originalClass) {
+            displayEl.classList.remove(originalClass);
+            displayEl.classList.add(flashClass);
+            setTimeout(() => {
+                displayEl.classList.remove(flashClass);
+                displayEl.classList.add(originalClass);
+            }, 300);
+        }
+
+        /**
+         * Resets the display border colors.
+         */
+        function resetDisplayColor() {
+            // Reset to default violet colors
+            displayEl.classList.remove('border-emerald-300', 'border-fuchsia-300', 'bg-emerald-50', 'bg-fuchsia-100', 'border-fuchsia-400', 'bg-gray-200', 'text-gray-600');
+            displayEl.classList.add('border-violet-200', 'bg-violet-50', 'text-violet-700'); 
+        }
+
+        /**
+         * Redirects the user to the success URL.
+         */
+        function handleRedirect() {
+            console.log("Access granted. Redirecting to:", SUCCESS_REDIRECT_URL);
+            window.location.href = SUCCESS_REDIRECT_URL;
+        }
+
+        /**
+         * Starts a countdown and redirects when complete.
+         */
+        function startRedirectCountdown() {
+            let timeLeft = REDIRECT_DELAY_SECONDS;
+            
+            messageEl.innerHTML = `<span class="text-emerald-600 font-extrabold">ACCESS GRANTED! Redirecting in ${timeLeft}s...</span>`;
+
+            const countdownInterval = setInterval(() => {
+                timeLeft--;
+                
+                if (timeLeft > 0) {
+                    messageEl.innerHTML = `<span class="text-emerald-600 font-extrabold">ACCESS GRANTED! Redirecting in ${timeLeft}s...</span>`;
+                } else {
+                    clearInterval(countdownInterval);
+                    handleRedirect();
+                }
+            }, 1000); 
+        }
+
+        // --- Event Listeners and Initialization ---
+
+        // 1. Setup Keypad Click Listeners
+        keypadButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const key = button.getAttribute('data-key');
+                if (key !== null) {
+                    handleNumberInput(key);
+                }
+            });
+        });
+
+        // 2. Clear Button Listener
+        clearButton.addEventListener('click', clearInput);
+
+        // 3. Enter Button Listener
+        enterButton.addEventListener('click', checkPasscode);
+
+        // 4. Kiss Developer Button Listener
+        kissButton.addEventListener('click', handleKissDeveloper);
+
+        // 5. Keyboard Listener (Optional, but good for desktop interaction)
+        document.addEventListener('keydown', (e) => {
+            const key = e.key;
+            // Prevent keyboard input if locked
+            if (isTimedLocked) return; 
+
+            if (key >= '0' && key <= '9') {
+                handleNumberInput(key);
+            } else if (key === 'Enter') {
+                checkPasscode();
+            } else if (key === 'Backspace' || key === 'Delete') {
+                // Backspace acts like a single digit clear
+                currentInput = currentInput.slice(0, -1);
+                updateDisplay();
+                messageEl.innerHTML = '<span class="text-gray-500">Tap in your secret code!</span>'; 
+            }
+        });
+
+        // Initialize the display on load
+        updateDisplay();
+        resetDisplayColor();
+    </script>
+</body>
+</html>
